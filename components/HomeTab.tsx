@@ -79,6 +79,7 @@ export function HomeTab({
                   {nextSection.subtitle}
                 </p>
                 <p className="font-medium mt-0.5">{nextSection.title}</p>
+                <p className="text-xs text-muted-foreground mt-1">{nextSection.description}</p>
               </div>
               <Button
                 onClick={() => onNavigateToSection(nextSection.id)}

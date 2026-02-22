@@ -5,10 +5,10 @@ import { UserProgress } from '@/lib/types';
 import {
   loadProgress,
   saveProgress,
+  saveDraft,
   submitSection,
   editSubmission,
   markCompleted,
-  recalculateStatuses,
   getCompletedCount,
   getNextRecommendedSection,
   getCertificationLabel,
@@ -25,6 +25,14 @@ export function useProgress() {
     setProgress(next);
     saveProgress(next);
   }, []);
+
+  const handleSaveDraft = useCallback(
+    (sectionId: number, text: string, link: string) => {
+      if (!progress) return;
+      update(saveDraft(progress, sectionId, text, link));
+    },
+    [progress, update]
+  );
 
   const handleSubmit = useCallback(
     (sectionId: number, text: string, link: string) => {
@@ -69,6 +77,7 @@ export function useProgress() {
     completedCount,
     nextRecommended,
     certLabel,
+    handleSaveDraft,
     handleSubmit,
     handleEdit,
     handleMarkCompleted,

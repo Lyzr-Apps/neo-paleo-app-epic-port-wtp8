@@ -6,7 +6,11 @@ export interface Section {
   id: number;
   title: string;
   subtitle: string;
+  description: string;
+  whatYoullDo: string;
   prompt: string;
+  minimumRequirements: string[];
+  optionalStretch: string[];
 }
 
 export interface Submission {
@@ -15,6 +19,8 @@ export interface Submission {
   link: string;
   submittedAt: string;
   editedAt?: string;
+  isDraft?: boolean;
+  savedAt?: string;
 }
 
 export interface UserProgress {

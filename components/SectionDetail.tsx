@@ -10,15 +10,22 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { SECTIONS } from '@/lib/courseData';
 import { UserProgress } from '@/lib/types';
-import { isValidUrl } from '@/lib/storage';
+import { isValidUrl, getNextRecommendedSection } from '@/lib/storage';
 import {
   RiArrowLeftLine,
+  RiArrowRightLine,
   RiSendPlaneLine,
   RiEditLine,
   RiCheckLine,
   RiCheckDoubleLine,
   RiAlertLine,
   RiLinkM,
+  RiSaveLine,
+  RiTimeLine,
+  RiListCheck2,
+  RiLightbulbLine,
+  RiFileTextLine,
+  RiQuillPenLine,
 } from 'react-icons/ri';
 
 interface SectionDetailProps {
@@ -26,8 +33,10 @@ interface SectionDetailProps {
   progress: UserProgress;
   onBack: () => void;
   onSubmit: (sectionId: number, text: string, link: string) => void;
+  onSaveDraft: (sectionId: number, text: string, link: string) => void;
   onEdit: (sectionId: number, text: string, link: string) => void;
   onMarkCompleted: (sectionId: number) => void;
+  onNavigateToSection: (sectionId: number) => void;
 }
 
 export function SectionDetail({
@@ -35,8 +44,10 @@ export function SectionDetail({
   progress,
   onBack,
   onSubmit,
+  onSaveDraft,
   onEdit,
   onMarkCompleted,
+  onNavigateToSection,
 }: SectionDetailProps) {
   const section = SECTIONS.find((s) => s.id === sectionId);
   const status = progress.sectionStatuses[sectionId];
@@ -46,6 +57,7 @@ export function SectionDetail({
   const [link, setLink] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [linkError, setLinkError] = useState('');
+  const [draftSaved, setDraftSaved] = useState(false);
 
   useEffect(() => {
     if (submission) {
@@ -57,6 +69,7 @@ export function SectionDetail({
     }
     setIsEditing(false);
     setLinkError('');
+    setDraftSaved(false);
   }, [sectionId, submission]);
 
   if (!section) return null;
@@ -65,7 +78,11 @@ export function SectionDetail({
   const isCompleted = status === 'completed';
   const hasSubmission = !!submission;
   const canEdit = isSubmitted && !isEditing;
-  const showForm = !isSubmitted && !isCompleted || isEditing;
+  const showForm = (!isSubmitted && !isCompleted) || isEditing;
+
+  // Next recommended section
+  const nextRec = getNextRecommendedSection(progress);
+  const nextSection = nextRec && nextRec !== sectionId ? SECTIONS.find((s) => s.id === nextRec) : null;
 
   const handleSubmit = () => {
     if (!text.trim()) return;
@@ -83,6 +100,12 @@ export function SectionDetail({
     }
   };
 
+  const handleDraft = () => {
+    onSaveDraft(sectionId, text, link);
+    setDraftSaved(true);
+    setTimeout(() => setDraftSaved(false), 2000);
+  };
+
   const handleLinkChange = (val: string) => {
     setLink(val);
     if (val && !isValidUrl(val)) {
@@ -91,6 +114,20 @@ export function SectionDetail({
       setLinkError('');
     }
   };
+
+  const statusLabel = isCompleted
+    ? 'Completed'
+    : isSubmitted
+    ? 'Submitted'
+    : status === 'in_progress'
+    ? 'In Progress'
+    : 'Available';
+
+  const ctaLabel = isSubmitted
+    ? 'Edit Submission'
+    : status === 'in_progress'
+    ? 'Continue'
+    : 'Start';
 
   return (
     <div className="space-y-6">
@@ -103,65 +140,131 @@ export function SectionDetail({
         Back to sections
       </button>
 
-      {/* Section Header */}
-      <div className="space-y-2">
-        <p className="text-xs text-muted-foreground uppercase tracking-wider">
-          {section.subtitle}
-        </p>
-        <h1 className="text-xl font-semibold tracking-tight">{section.title}</h1>
-        <Badge
-          variant={isCompleted ? 'default' : isSubmitted ? 'secondary' : 'outline'}
-          className={`text-xs gap-1 ${
-            isSubmitted
-              ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800'
-              : ''
-          }`}
-        >
-          {isCompleted ? (
-            <>
-              <RiCheckDoubleLine className="h-3 w-3" />
-              Completed
-            </>
-          ) : isSubmitted ? (
-            <>
-              <RiSendPlaneLine className="h-3 w-3" />
-              Submitted
-            </>
-          ) : (
-            'A-Level Prompt'
-          )}
-        </Badge>
-      </div>
+      {/* ===== ABOVE THE FOLD: Section Header ===== */}
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">
+              {section.subtitle}
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight leading-snug">
+              {section.title}
+            </h1>
+          </div>
+          <Badge
+            variant={isCompleted ? 'default' : isSubmitted ? 'secondary' : 'outline'}
+            className={`text-xs gap-1 flex-shrink-0 ${
+              isSubmitted
+                ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800'
+                : status === 'in_progress'
+                ? 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800'
+                : ''
+            }`}
+          >
+            {isCompleted ? <RiCheckDoubleLine className="h-3 w-3" /> : null}
+            {statusLabel}
+          </Badge>
+        </div>
 
-      {/* Prompt Card */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-muted-foreground">Prompt</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-sm leading-relaxed whitespace-pre-line">{section.prompt}</div>
-        </CardContent>
-      </Card>
+        {/* Time estimate */}
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <RiTimeLine className="h-3.5 w-3.5" />
+          <span>15-60 min depending on format</span>
+        </div>
+
+        {/* CTA button (above the fold) */}
+        {!showForm && !isCompleted && canEdit && (
+          <Button onClick={() => setIsEditing(true)} variant="outline" className="gap-2">
+            <RiEditLine className="h-4 w-4" />
+            {ctaLabel}
+          </Button>
+        )}
+      </div>
 
       <Separator />
 
-      {/* Submission Form or View */}
+      {/* ===== BLOCK 1: What you'll do ===== */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <RiFileTextLine className="h-4 w-4 text-primary" />
+          <h2 className="text-sm font-medium">What you&apos;ll do</h2>
+        </div>
+        <p className="text-sm text-muted-foreground leading-relaxed pl-6">
+          {section.whatYoullDo}
+        </p>
+      </div>
+
+      {/* ===== BLOCK 2: Prompt ===== */}
+      <Card className="border-primary/20">
+        <CardHeader className="pb-2">
+          <div className="flex items-center gap-2">
+            <RiQuillPenLine className="h-4 w-4 text-primary" />
+            <CardTitle className="text-sm font-medium">Prompt</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="text-sm leading-relaxed whitespace-pre-line">
+            {section.prompt}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ===== BLOCK 3: Minimum Requirements ===== */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <RiListCheck2 className="h-4 w-4 text-primary" />
+          <h2 className="text-sm font-medium">Minimum requirements</h2>
+        </div>
+        <ul className="space-y-1.5 pl-6">
+          {section.minimumRequirements.map((req, i) => (
+            <li key={i} className="text-sm text-foreground leading-relaxed flex items-start gap-2">
+              <span className="text-primary mt-1 flex-shrink-0">
+                <RiCheckLine className="h-3 w-3" />
+              </span>
+              {req}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* ===== BLOCK 4: Optional Stretch ===== */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <RiLightbulbLine className="h-4 w-4 text-muted-foreground" />
+          <h2 className="text-sm font-medium text-muted-foreground">Optional stretch ideas</h2>
+        </div>
+        <ul className="space-y-1.5 pl-6">
+          {section.optionalStretch.map((idea, i) => (
+            <li key={i} className="text-sm text-muted-foreground leading-relaxed flex items-start gap-2">
+              <span className="mt-1.5 h-1 w-1 rounded-full bg-muted-foreground/40 flex-shrink-0" />
+              {idea}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <Separator />
+
+      {/* ===== BLOCK 5: Submission ===== */}
       {showForm && (
         <div className="space-y-4">
-          <h2 className="text-base font-medium">
-            {isEditing ? 'Edit Your Submission' : 'Your Submission'}
-          </h2>
+          <div className="flex items-center gap-2">
+            <RiSendPlaneLine className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-medium">
+              {isEditing ? 'Edit your submission' : 'Submission'}
+            </h2>
+          </div>
 
           <div className="space-y-2">
             <Label htmlFor="submission-text" className="text-sm">
-              Response
+              Your response
             </Label>
             <Textarea
               id="submission-text"
               value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Write your response to the prompt..."
-              className="min-h-[180px] text-sm leading-relaxed"
+              onChange={(e) => { setText(e.target.value); setDraftSaved(false); }}
+              placeholder="Write your response to the prompt above..."
+              className="min-h-[200px] text-sm leading-relaxed"
             />
           </div>
 
@@ -186,7 +289,19 @@ export function SectionDetail({
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {!isEditing && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDraft}
+                disabled={!text.trim()}
+                className="gap-1.5"
+              >
+                <RiSaveLine className="h-3.5 w-3.5" />
+                {draftSaved ? 'Draft saved' : 'Save Draft'}
+              </Button>
+            )}
             <Button
               onClick={handleSubmit}
               disabled={!text.trim() || !!linkError}
@@ -210,16 +325,25 @@ export function SectionDetail({
               </Button>
             )}
           </div>
+
+          {submission?.isDraft && submission?.savedAt && !draftSaved && (
+            <p className="text-xs text-muted-foreground">
+              Draft saved {new Date(submission.savedAt).toLocaleString()}
+            </p>
+          )}
         </div>
       )}
 
-      {/* Submitted/Completed View */}
+      {/* ===== BLOCK 6: Status + Next Steps (after submit) ===== */}
       {(isSubmitted || isCompleted) && !isEditing && hasSubmission && (
         <div className="space-y-4">
-          <h2 className="text-base font-medium">Your Submission</h2>
+          <div className="flex items-center gap-2">
+            <RiSendPlaneLine className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-medium">Your submission</h2>
+          </div>
 
           <Card className="bg-muted/30">
-            <CardContent className="pt-4">
+            <CardContent className="pt-4 pb-4">
               <div className="text-sm leading-relaxed whitespace-pre-line">
                 {submission.text}
               </div>
@@ -239,16 +363,14 @@ export function SectionDetail({
             </CardContent>
           </Card>
 
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              Submitted {new Date(submission.submittedAt).toLocaleDateString()}
-              {submission.editedAt && (
-                <> (edited {new Date(submission.editedAt).toLocaleDateString()})</>
-              )}
-            </span>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Submitted {new Date(submission.submittedAt).toLocaleDateString()}
+            {submission.editedAt && (
+              <> (edited {new Date(submission.editedAt).toLocaleDateString()})</>
+            )}
+          </p>
 
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {canEdit && (
               <Button variant="outline" size="sm" onClick={() => setIsEditing(true)} className="gap-1.5">
                 <RiEditLine className="h-3.5 w-3.5" />
@@ -256,7 +378,6 @@ export function SectionDetail({
               </Button>
             )}
 
-            {/* Admin complete button */}
             {isSubmitted && progress.adminMode && (
               <Button
                 size="sm"
@@ -271,10 +392,37 @@ export function SectionDetail({
 
           {isSubmitted && !progress.adminMode && (
             <p className="text-xs text-muted-foreground italic">
-              Awaiting review. Enable Admin mode in Profile to mark as completed.
+              Awaiting review. Enable Admin mode in Profile to simulate grading.
             </p>
           )}
         </div>
+      )}
+
+      {/* ===== Next Step CTA ===== */}
+      {(isSubmitted || isCompleted) && !isEditing && nextSection && (
+        <>
+          <Separator />
+          <div className="space-y-3">
+            <h2 className="text-sm font-medium text-muted-foreground">Next recommended section</h2>
+            <Card
+              className="cursor-pointer hover:shadow-md hover:border-primary/30 transition-all active:scale-[0.99]"
+              onClick={() => onNavigateToSection(nextSection.id)}
+            >
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                      {nextSection.subtitle}
+                    </p>
+                    <p className="font-medium text-sm mt-0.5">{nextSection.title}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{nextSection.description}</p>
+                  </div>
+                  <RiArrowRightLine className="h-4 w-4 text-primary flex-shrink-0" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </>
       )}
     </div>
   );

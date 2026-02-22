@@ -26,6 +26,7 @@ export default function NeoPaleoismApp() {
     completedCount,
     nextRecommended,
     certLabel,
+    handleSaveDraft,
     handleSubmit,
     handleEdit,
     handleMarkCompleted,
@@ -82,8 +83,10 @@ export default function NeoPaleoismApp() {
               progress={progress}
               onBack={() => setSelectedSectionId(null)}
               onSubmit={handleSubmit}
+              onSaveDraft={handleSaveDraft}
               onEdit={handleEdit}
               onMarkCompleted={handleMarkCompleted}
+              onNavigateToSection={navigateToSection}
             />
           )}
 
